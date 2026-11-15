@@ -17,7 +17,7 @@ jobs:
   crela:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Your own build. It has to produce a portable build folder:
       # no installer, no built-in updater, and the files Crela requires
