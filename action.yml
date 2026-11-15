@@ -1,0 +1,65 @@
+name: Crela Release
+description: Submit a finished portable build to Crela as a new version of your software. Runs the Crela precheck first and never changes your build.
+author: Crela
+branding:
+  icon: upload-cloud
+  color: orange
+
+inputs:
+  tool-id:
+    description: Id of your software on Crela (Creator dashboard, or GET /api/agent/software). The software must already exist; the first submission is done once by you or your coding agent.
+    required: true
+  api-key:
+    description: Agent API key of the Crela account that owns the software. Store it as a repository secret.
+    required: true
+  path:
+    description: The build to submit. A folder with your portable build (it is zipped as it is, no file is changed) or a .zip file you created yourself (uploaded as it is).
+    required: true
+  version:
+    description: Version number of this build, for example 1.4.0. A leading "v" from a Git tag is removed. Every upload needs a new version number.
+    required: true
+  os:
+    description: Target system of the build, windows or linux. macOS builds are not accepted yet.
+    required: true
+  arch:
+    description: Target architecture, x86_64 or aarch64 (x64, amd64 and arm64 also work).
+    required: false
+    default: x86_64
+  confirm-build-declarations:
+    description: Set to true to confirm the Crela build declarations (Creator Terms § 3 (5)) for every release this workflow submits. Without it nothing is submitted. Not needed with precheck-only.
+    required: false
+    default: 'false'
+  change-message:
+    description: What changed in this version, at most 2000 characters. Shown as plain text in the changelog on the product page after approval.
+    required: false
+  entrypoint:
+    description: Path of the main executable inside the build. Only needed when Crela reports that it cannot tell which one it is.
+    required: false
+  channel:
+    description: release (default) or demo. A demo build is reviewed like any build and never changes the version on sale.
+    required: false
+    default: release
+  precheck-only:
+    description: Set to true to only run the Crela precheck. Nothing is submitted and no review starts.
+    required: false
+    default: 'false'
+  api-base:
+    description: Address of the Crela API. Leave the default.
+    required: false
+    default: https://crela.io
+
+outputs:
+  status:
+    description: submitted, skipped (this version had already been uploaded) or prechecked (precheck-only).
+  skipped:
+    description: true when this version had already been uploaded and nothing was submitted.
+  version:
+    description: The version number that was used, without a leading "v".
+  build-id:
+    description: Id of the submitted build. Empty unless status is submitted.
+  tool-review-id:
+    description: Id of the review that was started. Empty unless status is submitted.
+
+runs:
+  using: node24
+  main: index.mjs
