@@ -6,7 +6,7 @@ import { run, ActionError } from './run.mjs'
 
 export const INPUT_NAMES = [
   'tool-id', 'api-key', 'path', 'version', 'os', 'arch', 'confirm-build-declarations',
-  'change-message', 'entrypoint', 'channel', 'precheck-only', 'api-base',
+  'change-message', 'entrypoint', 'channel', 'precheck-only', 'lockfiles', 'api-base',
 ]
 
 /** Workflow commands end at a line break, so a multi-line message is escaped. */
@@ -28,7 +28,7 @@ export async function main(env, print) {
   const inputs = {}
   for (const name of INPUT_NAMES) inputs[name] = env[`INPUT_${name.toUpperCase()}`]
   try {
-    const result = await run({ inputs, log: print, tempRoot: env.RUNNER_TEMP || undefined })
+    const result = await run({ inputs, log: print, tempRoot: env.RUNNER_TEMP || undefined, workspace: env.GITHUB_WORKSPACE || undefined })
     if (env.GITHUB_OUTPUT) {
       appendFileSync(env.GITHUB_OUTPUT, Object.entries(result.outputs).map(([name, value]) => `${name}=${value}\n`).join(''))
     }

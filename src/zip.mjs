@@ -3,7 +3,8 @@
 // Written by hand on purpose: the action has no dependencies, so there is nothing to install,
 // nothing to audit and nothing that could change a build on its way to Crela. The archive holds
 // every file of the folder with its relative path and its exact bytes (deflate is lossless).
-// No file is added, skipped, renamed or rewritten.
+// No file of the build is skipped, renamed or rewritten; the only additions are the lockfiles under
+// crela-sbom/ (lockfiles.mjs), which Crela splits off for the review.
 
 import { createReadStream, createWriteStream } from 'node:fs'
 import { lstat, open, readdir } from 'node:fs/promises'
@@ -66,7 +67,7 @@ export async function listBuildFiles(dir) {
  *
  * @param {BuildFile[]} files
  * @param {string} zipPath
- * @returns {Promise<{ files: number, bytes: number, zipBytes: number }>}
+ * @returns {Promise<{ zipBytes: number }>}
  */
 export async function writeZip(files, zipPath) {
   if (files.length > MAX_ENTRIES) throw new Error(`The folder has ${files.length} files, a ZIP written by this action holds at most ${MAX_ENTRIES}.`)
@@ -89,7 +90,7 @@ export async function writeZip(files, zipPath) {
     out.end()
     await once(out, 'close')
     await patchLocalHeaders(zipPath, entries)
-    return { files: entries.length, bytes: entries.reduce((sum, e) => sum + e.size, 0), zipBytes: sink.offset }
+    return { zipBytes: sink.offset }
   } catch (e) {
     // Close the file before the caller removes the temp folder (Windows keeps open files locked).
     out.destroy()
@@ -116,7 +117,7 @@ async function writeEntries(files, sink) {
   /** @type {Entry[]} */
   const entries = []
   for (const file of files) {
-    if (file.size > UINT32_MAX) throw new Error(`"${file.rel}" is larger than 4 GB. Crela accepts at most 500 MB per file.`)
+    if (file.size > UINT32_MAX) throw new Error(`"${file.rel}" is larger than 4 GB. Crela accepts at most 2 GB per data file and 500 MB per program.`)
     const name = Buffer.from(file.rel, 'utf8')
     const { time, date } = dosDateTime(file.mtime)
     const headerOffset = sink.offset
@@ -149,7 +150,7 @@ async function writeEntries(files, sink) {
       compressed += chunk.length
       await sink.write(chunk)
     }
-    if (compressed > UINT32_MAX || sink.offset > UINT32_MAX) throw new Error('The build is larger than 4 GB. Crela accepts at most 2 GB per ZIP.')
+    if (compressed > UINT32_MAX || sink.offset > UINT32_MAX) throw new Error('The build is larger than 4 GB, Crela accepts at most 4 GB per ZIP.')
     entries.push({ name, mode: file.mode, size, crc, compressed, headerOffset, time, date })
   }
 

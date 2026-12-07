@@ -2,6 +2,7 @@
 //
 // What it does, in this order: read the tool's uploaded versions, pack the build folder (or take
 // your ZIP as it is), upload it straight to storage, run the Crela precheck, submit the version.
+// Your lockfiles go along under crela-sbom/ for the review; Crela splits them off, buyers never get them.
 // What it never does: build, patch, repack or add anything to your build.
 
 import http from 'node:http'
@@ -12,6 +13,7 @@ import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { listBuildFiles, writeZip } from './zip.mjs'
+import { findLockfiles, parseLockfilesInput } from './lockfiles.mjs'
 
 /** A problem the workflow author can fix. Its message is shown as the step's error. */
 export class ActionError extends Error {}
@@ -23,7 +25,7 @@ export const API_RULES = {
   archAliases: { x86_64: 'x86_64', x64: 'x86_64', amd64: 'x86_64', aarch64: 'aarch64', arm64: 'aarch64' },
   channels: ['release', 'demo'],
   version: /^\d+\.\d+\.\d+(?:[-+.][\w.-]+)?$/,
-  maxZipBytes: 2 * 1024 * 1024 * 1024,
+  maxZipBytes: 4 * 1024 * 1024 * 1024,
 }
 
 const DOCS_URL = 'https://crela.io/docs#github-action'
@@ -113,7 +115,7 @@ function readConfig(inputs) {
     throw new ActionError('Input "api-base" must be an https address. The API key is only ever sent over an encrypted connection.')
   }
 
-  return { apiKey, toolId, path, precheckOnly, version, os, arch, channel, changeMessage, entrypoint: get('entrypoint'), apiBase }
+  return { apiKey, toolId, path, precheckOnly, version, os, arch, channel, changeMessage, entrypoint: get('entrypoint'), apiBase, lockfiles: parseLockfilesInput(get('lockfiles')) }
 }
 
 /**
@@ -160,21 +162,28 @@ function formBody(/** @type {Record<string, string>} */ fields) {
  *
  * @param {string} source absolute path of the folder or ZIP
  * @param {import('node:fs').Stats} info
- * @param {{ label: string, filename: string, tempRoot: string, say: (line: string) => void }} options
+ * @param {{ label: string, filename: string, tempRoot: string, say: (line: string) => void, lockfiles: import('./lockfiles.mjs').LockfileSpec, workspace: string }} options
  * @returns {Promise<{ zipPath: string, zipBytes: number, filename: string, tempDir: string | null }>}
  */
-async function prepareZip(source, info, { label, filename, tempRoot, say }) {
+async function prepareZip(source, info, { label, filename, tempRoot, say, lockfiles, workspace }) {
   if (!info.isDirectory()) {
+    if (lockfiles.mode === 'list') throw new ActionError('Input "lockfiles" lists files, but path is a .zip file. Lockfiles are only added to a build folder; put them into crela-sbom/ inside your ZIP yourself.')
     say(`Using ${basename(source)} (${megabytes(info.size)}) as it is.`)
+    if (lockfiles.mode === 'auto') say('A ZIP file is uploaded as it is, without lockfiles from the repository. If the review asks for one, put it into crela-sbom/ inside your ZIP.')
     return { zipPath: source, zipBytes: info.size, filename: basename(source), tempDir: null }
   }
   const files = await listBuildFiles(source).catch((e) => { throw new ActionError(reason(e)) })
   if (files.length === 0) throw new ActionError(`The folder "${label}" has no files. Point path at the output of your build step.`)
+  // Lockfiles for the review (E-0129): only those not already in the build, and never twice.
+  const inBuild = new Set(files.map((f) => f.rel.toLowerCase()))
+  const locks = (await findLockfiles(lockfiles, workspace, source).catch((e) => { throw new ActionError(reason(e)) }))
+    .filter((f) => !inBuild.has(f.rel.toLowerCase()))
   const tempDir = await mkdtemp(join(tempRoot, 'crela-release-'))
   const zipPath = join(tempDir, filename)
   try {
-    const packed = await writeZip(files, zipPath)
-    say(`Packed ${packed.files} files (${megabytes(packed.bytes)}) into a ZIP of ${megabytes(packed.zipBytes)}. No file was changed.`)
+    const packed = await writeZip([...files, ...locks], zipPath)
+    say(`Packed ${files.length} files into a ZIP of ${megabytes(packed.zipBytes)}. No file was changed.`)
+    if (locks.length > 0) say(`Added for the review: ${locks.map((f) => f.rel).join(', ')}. Crela reads them for the SBOM and CVE check; they are not shipped to buyers.`)
     return { zipPath, zipBytes: packed.zipBytes, filename, tempDir }
   } catch (e) {
     await rm(tempDir, { recursive: true, force: true }).catch(() => {})
@@ -183,16 +192,16 @@ async function prepareZip(source, info, { label, filename, tempRoot, say }) {
 }
 
 /**
- * @param {{ inputs: Inputs, log?: (line: string) => void, sleep?: (ms: number) => Promise<void>, tempRoot?: string }} options
+ * @param {{ inputs: Inputs, log?: (line: string) => void, sleep?: (ms: number) => Promise<void>, tempRoot?: string, workspace?: string }} options
  * @returns {Promise<RunResult>}
  */
-export async function run({ inputs, log = () => {}, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), tempRoot = tmpdir() }) {
+export async function run({ inputs, log = () => {}, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), tempRoot = tmpdir(), workspace = process.cwd() }) {
   const secret = (inputs['api-key'] ?? '').trim()
   // The key must never reach a log, not even when a server echoes it back in an error.
   const redact = (/** @type {string} */ text) => (secret ? text.split(secret).join('***') : text)
   const say = (/** @type {string} */ line) => log(redact(line))
   try {
-    return await submit(readConfig(inputs), say, sleep, tempRoot)
+    return await submit(readConfig(inputs), say, sleep, tempRoot, workspace)
   } catch (e) {
     if (e instanceof ActionError) throw new ActionError(redact(e.message))
     throw new Error(redact(reason(e)))
@@ -204,9 +213,10 @@ export async function run({ inputs, log = () => {}, sleep = (ms) => new Promise(
  * @param {(line: string) => void} say
  * @param {(ms: number) => Promise<void>} sleep
  * @param {string} tempRoot
+ * @param {string} workspace
  * @returns {Promise<RunResult>}
  */
-async function submit(config, say, sleep, tempRoot) {
+async function submit(config, say, sleep, tempRoot, workspace) {
   const { apiKey, toolId, version, os, arch, channel } = config
   const target = `${os}-${arch}${channel === 'demo' ? ' (demo)' : ''}`
   const toolUrl = `${config.apiBase}/api/agent/software/${encodeURIComponent(toolId)}`
@@ -274,7 +284,7 @@ async function submit(config, say, sleep, tempRoot) {
 
   // 2. The build: your ZIP as it is, or your folder packed without changing a file.
   const { zipPath, zipBytes, filename, tempDir } = await prepareZip(source, info, {
-    label: config.path, filename: `build-${version}-${os}-${arch}.zip`, tempRoot, say,
+    label: config.path, filename: `build-${version}-${os}-${arch}.zip`, tempRoot, say, lockfiles: config.lockfiles, workspace,
   })
   try {
     if (zipBytes > API_RULES.maxZipBytes) {

@@ -43,6 +43,10 @@ inputs:
     description: Set to true to only run the Crela precheck. Nothing is submitted and no review starts.
     required: false
     default: 'false'
+  lockfiles:
+    description: Lockfiles from your repository that go along for the review under crela-sbom/ in the ZIP (Cargo.lock, package-lock.json, pubspec.lock and the like). Crela reads them for the SBOM and CVE check and never ships them to buyers. auto (default) takes those in the repository root and in src-tauri/, none takes none, or list repository paths, one per line. Only for a build folder.
+    required: false
+    default: auto
   api-base:
     description: Address of the Crela API. Leave the default.
     required: false
