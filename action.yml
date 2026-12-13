@@ -1,5 +1,5 @@
 name: Crela Release
-description: Submit a finished portable build to Crela as a new version of your software. Runs the Crela precheck first and never changes your build.
+description: Submit a finished portable build to Crela as a new version of your software, or run a free Crela Check on it. Never changes your build.
 author: Crela
 branding:
   icon: upload-cloud
@@ -7,8 +7,8 @@ branding:
 
 inputs:
   tool-id:
-    description: Id of your software on Crela (Creator dashboard, or GET /api/agent/software). The software must already exist; the first submission is done once by you or your coding agent.
-    required: true
+    description: Id of your software on Crela (Developer dashboard, or GET /api/agent/software). The software must already exist; the first submission is done once by you or your coding agent. Required for mode release, not used by mode check.
+    required: false
   api-key:
     description: Agent API key of the Crela account that owns the software. Store it as a repository secret.
     required: true
@@ -19,14 +19,14 @@ inputs:
     description: Version number of this build, for example 1.4.0. A leading "v" from a Git tag is removed. Every upload needs a new version number.
     required: true
   os:
-    description: Target system of the build, windows or linux. macOS builds are not accepted yet.
-    required: true
+    description: Target system of the build, windows or linux. macOS builds are not accepted yet. Required for mode release, not used by mode check.
+    required: false
   arch:
     description: Target architecture, x86_64 or aarch64 (x64, amd64 and arm64 also work).
     required: false
     default: x86_64
   confirm-build-declarations:
-    description: Set to true to confirm the Crela build declarations (Creator Terms § 3 (5)) for every release this workflow submits. Without it nothing is submitted. Not needed with precheck-only.
+    description: Set to true to confirm the Crela build declarations (Developer Terms § 3 (5)) for every release this workflow submits. Without it nothing is submitted. Not needed with precheck-only.
     required: false
     default: 'false'
   change-message:
@@ -51,10 +51,24 @@ inputs:
     description: Address of the Crela API. Leave the default.
     required: false
     default: https://crela.io
+  mode:
+    description: release (default) submits the build as a new version. check runs a free Crela Check instead, the static review phases only (no test run, no AI), with no listing and no review, and waits for the report.
+    required: false
+    default: release
+  project-name:
+    description: Name of the project shown in the Crela Check report, plain text, at most 80 characters. Required for mode check.
+    required: false
+  repo-url:
+    description: Optional for mode check, https://github.com/owner/repo. A published report then says "not reviewed" on the badge as soon as a newer release appears there. Leave it empty for a private repository.
+    required: false
+  wait-minutes:
+    description: Mode check only. How long to wait for the report, 1 to 60 minutes (default 30). A review of software on Crela always goes first, so a check can wait in line.
+    required: false
+    default: '30'
 
 outputs:
   status:
-    description: submitted, skipped (this version had already been uploaded) or prechecked (precheck-only).
+    description: submitted, skipped (this version had already been uploaded), prechecked (precheck-only) or checked (mode check).
   skipped:
     description: true when this version had already been uploaded and nothing was submitted.
   version:
@@ -63,6 +77,12 @@ outputs:
     description: Id of the submitted build. Empty unless status is submitted.
   tool-review-id:
     description: Id of the review that was started. Empty unless status is submitted.
+  outcome:
+    description: Mode check only. passed, needs_full_review or needs_portable_build; the step fails on not_passed.
+  check-id:
+    description: Mode check only. Id of the Crela Check.
+  report-url:
+    description: Mode check only. Address of the report, where a passed report can be published with a badge.
 
 runs:
   using: node24
