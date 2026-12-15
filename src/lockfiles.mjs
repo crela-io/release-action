@@ -8,7 +8,7 @@ import { basename, isAbsolute, relative, resolve, sep } from 'node:path'
 
 /** The names Crela accepts under crela-sbom/ (the same list as the server, tested). */
 export const LOCKFILE_NAMES = [
-  'Cargo.lock', 'go.sum', 'vcpkg.json', 'conanfile.lock', 'pubspec.lock',
+  'Cargo.lock', 'go.mod', 'go.sum', 'vcpkg.json', 'conanfile.lock', 'pubspec.lock',
   'package-lock.json', 'pnpm-lock.yaml', 'yarn.lock', 'npm-shrinkwrap.json', 'bun.lock',
   'requirements.txt', 'Pipfile.lock', 'poetry.lock', 'uv.lock', 'pdm.lock',
   'pom.xml', 'build.gradle', 'build.gradle.kts',
