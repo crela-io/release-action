@@ -1,5 +1,5 @@
 name: Crela Release
-description: Submit a finished portable build to Crela as a new version of your software, or run a free Crela Check on it. Never changes your build.
+description: Submit a finished portable build to Crela as a new version of your software, or run a free Crela Check.
 author: Crela
 branding:
   icon: upload-cloud

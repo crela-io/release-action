@@ -1,6 +1,6 @@
 # Crela Release
 
-Submit a finished build to [Crela](https://crela.io) as a new version of your software, straight from your release workflow.
+Submit a finished build to [Crela](https://crela.io?ref=gh-marketplace) as a new version of your software, straight from your release workflow.
 
 Crela is a marketplace for reviewed desktop software. It accepts portable builds only and no built-in updaters, so every new version reaches your buyers through a new upload. This action does that upload: it takes the build folder your workflow produced, runs the Crela precheck and submits the build as a new version. It is the same action for every framework, because it only uploads what you built.
 
@@ -54,7 +54,7 @@ Set it up once:
 - **The first submission is not automated.** Title, description, price, network declaration and terms are set once when you or your coding agent submit the tool. The action only adds versions to a tool that exists.
 - **A version is uploaded once.** If the version was already uploaded for the same system, architecture and channel, the action skips it and the step succeeds. A rejected version needs a new version number.
 
-The build declarations you confirm are listed at https://crela.io/docs#github-action.
+The build declarations you confirm are listed at https://crela.io/docs?ref=gh-marketplace#github-action.
 
 ## Inputs
 
@@ -110,7 +110,7 @@ A pull request from a fork has no access to your secrets, so run this on pushes 
 
 ## Run a free Crela Check
 
-With `mode: check` the action uploads the build for a [Crela Check](https://crela.io/check) and waits for the report. No listing is created, no review starts and no software on Crela is needed. The check runs the static review phases only (malware scan, binary analysis, known vulnerabilities in the detected components, secrets). The program is not run and no AI looks at it, so it is not the full review a submission gets. Crela deletes the build after the check.
+With `mode: check` the action uploads the build for a [Crela Check](https://crela.io/check?ref=gh-marketplace) and waits for the report. No listing is created, no review starts and no software on Crela is needed. The check runs the static review phases only (malware scan, binary analysis, known vulnerabilities in the detected components, secrets). The program is not run and no AI looks at it, so it is not the full review a submission gets. Crela deletes the build after the check.
 
 ```yaml
       - uses: crela-io/release-action@v1
@@ -140,7 +140,7 @@ The action has no dependencies: it is a few hundred lines of JavaScript that use
 
 ## Security
 
-If you find a vulnerability in this action, please report it as described at https://crela.io/security instead of opening a public issue.
+If you find a vulnerability in this action, please report it as described at https://crela.io/security?ref=gh-marketplace instead of opening a public issue.
 
 ## License
 

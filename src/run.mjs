@@ -369,7 +369,7 @@ async function submit(config, say, sleep, tempRoot, workspace) {
     }
 
     // 3. Upload straight to storage. The API key is not sent there, the address is signed.
-    const presign = await api(`${config.apiBase}/api/agent/software/presign`, {
+    const presign = await api(`${config.apiBase}/api/agent/uploads/presign`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ filename, file_size_bytes: zipBytes, content_type: 'application/zip' }),
@@ -407,7 +407,7 @@ async function submit(config, say, sleep, tempRoot, workspace) {
 
     // 5. Submit the version. This starts a review.
     say('You confirmed the Crela build declarations for this release (confirm-build-declarations: true).')
-    const submitted = await postForm(`${toolUrl}/build`, {
+    const submitted = await postForm(`${toolUrl}/builds`, {
       ...build,
       confirm_build_declarations: 'true',
       ...(config.changeMessage && { change_message: config.changeMessage }),
